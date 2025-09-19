@@ -1,0 +1,974 @@
+import React, { useState, useEffect } from 'react';
+import { Calendar, Users, Receipt, TrendingUp, Clock, Check, X, Plus, Edit, Trash2, Search, Filter, DollarSign, FileText } from 'lucide-react';
+
+const ProveedorManager = () => {
+  const [activeTab, setActiveTab] = useState('dashboard');
+  const [proveedores, setProveedores] = useState([]);
+  const [transacciones, setTransacciones] = useState([]);
+  const [visitasProgramadas, setVisitasProgramadas] = useState([]);
+  const [showModal, setShowModal] = useState(false);
+  const [modalType, setModalType] = useState('');
+  const [editItem, setEditItem] = useState(null);
+
+  useEffect(() => {
+    // Empezamos con datos vacíos para que puedas cargar tus datos reales
+    setProveedores([]);
+    setTransacciones([]);
+    setVisitasProgramadas([]);
+  }, []);
+
+  const formatCurrency = (amount) => {
+    return new Intl.NumberFormat('es-AR', {
+      style: 'currency',
+      currency: 'ARS'
+    }).format(amount);
+  };
+
+  const formatDate = (dateString) => {
+    const date = new Date(dateString + 'T00:00:00');
+    return date.toLocaleDateString('es-AR');
+  };
+
+  const getProveedorById = (id) => {
+    return proveedores.find(p => p.id === id);
+  };
+
+  const getTodayString = () => {
+    const today = new Date();
+    return today.getFullYear() + '-' + 
+      String(today.getMonth() + 1).padStart(2, '0') + '-' + 
+      String(today.getDate()).padStart(2, '0');
+  };
+
+  const totalDeuda = transacciones.reduce((sum, t) => sum + (t.importeTotal - t.montoPagado), 0);
+  const totalPagado = transacciones.reduce((sum, t) => sum + t.montoPagado, 0);
+  const transaccionesPendientes = transacciones.filter(t => t.estadoPago !== 'Pagado total').length;
+  const visitasHoy = visitasProgramadas.filter(v => v.fecha === getTodayString());
+
+  const openModal = (type, item = null) => {
+    setModalType(type);
+    setEditItem(item);
+    setShowModal(true);
+  };
+
+  const closeModal = () => {
+    setShowModal(false);
+    setEditItem(null);
+    setModalType('');
+  };
+
+  const Dashboard = () => (
+    <div className="space-y-6">
+      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+        <div className="bg-red-50 p-6 rounded-lg border border-red-200">
+          <div className="flex items-center justify-between">
+            <div>
+              <p className="text-sm font-medium text-red-600">Deuda Total</p>
+              <p className="text-2xl font-bold text-red-900">{formatCurrency(totalDeuda)}</p>
+            </div>
+            <DollarSign className="h-8 w-8 text-red-600" />
+          </div>
+        </div>
+        
+        <div className="bg-green-50 p-6 rounded-lg border border-green-200">
+          <div className="flex items-center justify-between">
+            <div>
+              <p className="text-sm font-medium text-green-600">Total Pagado</p>
+              <p className="text-2xl font-bold text-green-900">{formatCurrency(totalPagado)}</p>
+            </div>
+            <Check className="h-8 w-8 text-green-600" />
+          </div>
+        </div>
+        
+        <div className="bg-yellow-50 p-6 rounded-lg border border-yellow-200">
+          <div className="flex items-center justify-between">
+            <div>
+              <p className="text-sm font-medium text-yellow-600">Facturas Pendientes</p>
+              <p className="text-2xl font-bold text-yellow-900">{transaccionesPendientes}</p>
+            </div>
+            <Clock className="h-8 w-8 text-yellow-600" />
+          </div>
+        </div>
+        
+        <div className="bg-blue-50 p-6 rounded-lg border border-blue-200">
+          <div className="flex items-center justify-between">
+            <div>
+              <p className="text-sm font-medium text-blue-600">Visitas Hoy</p>
+              <p className="text-2xl font-bold text-blue-900">{visitasHoy.length}</p>
+            </div>
+            <Calendar className="h-8 w-8 text-blue-600" />
+          </div>
+        </div>
+      </div>
+
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        <div className="bg-white rounded-lg border p-6">
+          <h3 className="text-lg font-semibold mb-4">Facturas Pendientes de Pago</h3>
+          <div className="space-y-3">
+            {transacciones.filter(t => t.estadoPago !== 'Pagado total').slice(0, 5).map(transaccion => {
+              const proveedor = getProveedorById(transaccion.proveedorId);
+              const saldoPendiente = transaccion.importeTotal - transaccion.montoPagado;
+              return (
+                <div key={transaccion.id} className="flex items-center justify-between p-3 bg-gray-50 rounded">
+                  <div>
+                    <p className="font-medium">{proveedor?.nombre}</p>
+                    <p className="text-sm text-gray-600">Factura: {transaccion.numeroFactura}</p>
+                  </div>
+                  <div className="text-right">
+                    <p className="font-semibold text-red-600">{formatCurrency(saldoPendiente)}</p>
+                    <p className="text-xs text-gray-500">{formatDate(transaccion.fecha)}</p>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+
+        <div className="bg-white rounded-lg border p-6">
+          <h3 className="text-lg font-semibold mb-4">Próximas Visitas</h3>
+          <div className="space-y-3">
+            {visitasProgramadas.filter(v => v.estado === 'programada').slice(0, 5).map(visita => {
+              const proveedor = getProveedorById(visita.proveedorId);
+              return (
+                <div key={visita.id} className="flex items-center justify-between p-3 bg-gray-50 rounded">
+                  <div>
+                    <p className="font-medium">{proveedor?.nombre}</p>
+                    <p className="text-sm text-gray-600">{formatDate(visita.fecha)}</p>
+                  </div>
+                  <div className="text-right">
+                    <p className="font-semibold">{formatCurrency(visita.montoAPagar)}</p>
+                    <p className="text-xs text-gray-500">{visita.metodoPago}</p>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+
+  const Modal = ({ children }) => (
+    <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center p-4 z-50">
+      <div className="bg-white rounded-lg max-w-md w-full max-h-96 overflow-y-auto">
+        {children}
+      </div>
+    </div>
+  );
+
+  return (
+    <div className="min-h-screen bg-gray-100">
+      <header className="bg-white shadow-sm border-b">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+          <div className="flex items-center justify-between h-16">
+            <h1 className="text-2xl font-bold text-gray-900">Gestor de Proveedores</h1>
+            <div className="text-sm text-gray-500">
+              {new Date().toLocaleDateString('es-AR', { 
+                weekday: 'long', 
+                year: 'numeric', 
+                month: 'long', 
+                day: 'numeric' 
+              })}
+            </div>
+          </div>
+        </div>
+      </header>
+
+      <nav className="bg-white border-b">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+          <div className="flex space-x-8">
+            <button
+              onClick={() => setActiveTab('dashboard')}
+              className={`py-4 px-1 border-b-2 font-medium text-sm ${
+                activeTab === 'dashboard'
+                  ? 'border-blue-500 text-blue-600'
+                  : 'border-transparent text-gray-500 hover:text-gray-700'
+              }`}
+            >
+              <TrendingUp className="inline w-4 h-4 mr-2" />
+              Dashboard
+            </button>
+            <button
+              onClick={() => setActiveTab('transacciones')}
+              className={`py-4 px-1 border-b-2 font-medium text-sm ${
+                activeTab === 'transacciones'
+                  ? 'border-blue-500 text-blue-600'
+                  : 'border-transparent text-gray-500 hover:text-gray-700'
+              }`}
+            >
+              <Receipt className="inline w-4 h-4 mr-2" />
+              Compras
+            </button>
+            <button
+              onClick={() => setActiveTab('proveedores')}
+              className={`py-4 px-1 border-b-2 font-medium text-sm ${
+                activeTab === 'proveedores'
+                  ? 'border-blue-500 text-blue-600'
+                  : 'border-transparent text-gray-500 hover:text-gray-700'
+              }`}
+            >
+              <Users className="inline w-4 h-4 mr-2" />
+              Proveedores
+            </button>
+            <button
+              onClick={() => setActiveTab('agenda')}
+              className={`py-4 px-1 border-b-2 font-medium text-sm ${
+                activeTab === 'agenda'
+                  ? 'border-blue-500 text-blue-600'
+                  : 'border-transparent text-gray-500 hover:text-gray-700'
+              }`}
+            >
+              <Calendar className="inline w-4 h-4 mr-2" />
+              Agenda de Visitas
+            </button>
+            <button
+              onClick={() => setActiveTab('estados')}
+              className={`py-4 px-1 border-b-2 font-medium text-sm ${
+                activeTab === 'estados'
+                  ? 'border-blue-500 text-blue-600'
+                  : 'border-transparent text-gray-500 hover:text-gray-700'
+              }`}
+            >
+              <FileText className="inline w-4 h-4 mr-2" />
+              Estados de Cuenta
+            </button>
+          </div>
+        </div>
+      </nav>
+
+      <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+        {activeTab === 'dashboard' && <Dashboard />}
+        
+        {activeTab === 'transacciones' && (
+          <div className="space-y-6">
+            <div className="flex justify-between items-center">
+              <h2 className="text-2xl font-bold">Registro de Compras</h2>
+              <button
+                onClick={() => openModal('transaccion')}
+                className="bg-blue-600 text-white px-4 py-2 rounded-lg hover:bg-blue-700 flex items-center"
+              >
+                <Plus className="w-4 h-4 mr-2" />
+                Nueva Compra
+              </button>
+            </div>
+            
+            <div className="bg-white rounded-lg border overflow-hidden">
+              <div className="overflow-x-auto">
+                <table className="min-w-full divide-y divide-gray-200">
+                  <thead className="bg-gray-50">
+                    <tr>
+                      <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Proveedor</th>
+                      <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Fecha</th>
+                      <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Factura</th>
+                      <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Importe</th>
+                      <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Pagado</th>
+                      <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Saldo</th>
+                      <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Estado</th>
+                    </tr>
+                  </thead>
+                  <tbody className="bg-white divide-y divide-gray-200">
+                    {transacciones.map((transaccion) => {
+                      const proveedor = getProveedorById(transaccion.proveedorId);
+                      const saldo = transaccion.importeTotal - transaccion.montoPagado;
+                      return (
+                        <tr key={transaccion.id}>
+                          <td className="px-6 py-4 whitespace-nowrap text-sm font-medium text-gray-900">
+                            {proveedor?.nombre}
+                          </td>
+                          <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
+                            {formatDate(transaccion.fecha)}
+                          </td>
+                          <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
+                            {transaccion.numeroFactura}
+                          </td>
+                          <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
+                            {formatCurrency(transaccion.importeTotal)}
+                          </td>
+                          <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
+                            {formatCurrency(transaccion.montoPagado)}
+                          </td>
+                          <td className="px-6 py-4 whitespace-nowrap text-sm font-medium text-red-600">
+                            {formatCurrency(saldo)}
+                          </td>
+                          <td className="px-6 py-4 whitespace-nowrap">
+                            <span className={`px-2 inline-flex text-xs leading-5 font-semibold rounded-full ${
+                              transaccion.estadoPago === 'Pagado total' 
+                                ? 'bg-green-100 text-green-800'
+                                : transaccion.estadoPago === 'Entrega parcial'
+                                ? 'bg-yellow-100 text-yellow-800'
+                                : 'bg-red-100 text-red-800'
+                            }`}>
+                              {transaccion.estadoPago}
+                            </span>
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {activeTab === 'proveedores' && (
+          <div className="space-y-6">
+            <div className="flex justify-between items-center">
+              <h2 className="text-2xl font-bold">Gestión de Proveedores</h2>
+              <button
+                onClick={() => openModal('proveedor')}
+                className="bg-blue-600 text-white px-4 py-2 rounded-lg hover:bg-blue-700 flex items-center"
+              >
+                <Plus className="w-4 h-4 mr-2" />
+                Nuevo Proveedor
+              </button>
+            </div>
+            
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+              {proveedores.map((proveedor) => {
+                const deudaTotal = transacciones
+                  .filter(t => t.proveedorId === proveedor.id)
+                  .reduce((sum, t) => sum + (t.importeTotal - t.montoPagado), 0);
+                
+                return (
+                  <div key={proveedor.id} className="bg-white rounded-lg border p-6">
+                    <div className="flex justify-between items-start mb-4">
+                      <h3 className="text-lg font-semibold">{proveedor.nombre}</h3>
+                      <button
+                        onClick={() => openModal('proveedor', proveedor)}
+                        className="text-gray-400 hover:text-gray-600"
+                      >
+                        <Edit className="w-4 h-4" />
+                      </button>
+                    </div>
+                    <div className="space-y-2 text-sm">
+                      <p><span className="font-medium">CUIT:</span> {proveedor.cuit}</p>
+                      <p><span className="font-medium">Pago:</span> {proveedor.metodoPago}</p>
+                      <p><span className="font-medium">Comprobante:</span> {proveedor.tipoComprobante}</p>
+                      <p><span className="font-medium">Contacto:</span> {proveedor.contacto}</p>
+                      <div className="pt-2 border-t">
+                        <p className="font-medium text-red-600">
+                          Deuda: {formatCurrency(deudaTotal)}
+                        </p>
+                      </div>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        )}
+
+        {activeTab === 'agenda' && (
+          <div className="space-y-6">
+            <div className="flex justify-between items-center">
+              <h2 className="text-2xl font-bold">Agenda de Visitas</h2>
+              <button
+                onClick={() => openModal('visita')}
+                className="bg-blue-600 text-white px-4 py-2 rounded-lg hover:bg-blue-700 flex items-center"
+              >
+                <Plus className="w-4 h-4 mr-2" />
+                Programar Visita
+              </button>
+            </div>
+
+            <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+              <div className="bg-white rounded-lg border p-6">
+                <h3 className="text-lg font-semibold mb-4 text-blue-600">Visitas Programadas</h3>
+                <div className="space-y-3">
+                  {visitasProgramadas.filter(v => v.estado === 'programada').map(visita => {
+                    const proveedor = getProveedorById(visita.proveedorId);
+                    return (
+                      <div key={visita.id} className="flex items-center justify-between p-3 bg-blue-50 rounded border border-blue-200">
+                        <div className="flex-1">
+                          <p className="font-medium">{proveedor?.nombre}</p>
+                          <p className="text-sm text-gray-600">{formatDate(visita.fecha)}</p>
+                          <p className="text-sm text-gray-600">A pagar: {formatCurrency(visita.montoAPagar)}</p>
+                          {visita.observaciones && (
+                            <p className="text-xs text-gray-500 mt-1">{visita.observaciones}</p>
+                          )}
+                        </div>
+                        <div className="flex flex-col space-y-1">
+                          <button
+                            onClick={() => {
+                              setVisitasProgramadas(prev => 
+                                prev.map(v => v.id === visita.id ? { ...v, estado: 'llego', fechaLlegada: getTodayString() } : v)
+                              );
+                            }}
+                            className="bg-green-600 text-white px-3 py-1 rounded text-sm hover:bg-green-700 flex items-center"
+                          >
+                            <Check className="w-4 h-4 mr-1" />
+                            Llegó
+                          </button>
+                          <button
+                            onClick={() => {
+                              setVisitasProgramadas(prev => 
+                                prev.map(v => v.id === visita.id ? { ...v, estado: 'no_llego' } : v)
+                              );
+                            }}
+                            className="bg-red-600 text-white px-3 py-1 rounded text-xs hover:bg-red-700 flex items-center"
+                          >
+                            <X className="w-3 h-3 mr-1" />
+                            No Llegó
+                          </button>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+
+              <div className="bg-white rounded-lg border p-6">
+                <h3 className="text-lg font-semibold mb-4 text-green-600">Llegaron</h3>
+                <div className="space-y-3">
+                  {visitasProgramadas.filter(v => v.estado === 'llego').map(visita => {
+                    const proveedor = getProveedorById(visita.proveedorId);
+                    return (
+                      <div key={visita.id} className="flex items-center justify-between p-3 bg-green-50 rounded border border-green-200">
+                        <div className="flex-1">
+                          <p className="font-medium">{proveedor?.nombre}</p>
+                          <p className="text-sm text-gray-600">Programado: {formatDate(visita.fecha)}</p>
+                          <p className="text-sm text-gray-600">Llegó: {formatDate(visita.fechaLlegada)}</p>
+                          <p className="text-sm text-gray-600">Pagado: {formatCurrency(visita.montoAPagar)}</p>
+                          {visita.observaciones && (
+                            <p className="text-xs text-gray-500 mt-1">{visita.observaciones}</p>
+                          )}
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+
+              <div className="bg-white rounded-lg border p-6">
+                <h3 className="text-lg font-semibold mb-4 text-red-600">No Llegaron</h3>
+                <div className="space-y-3">
+                  {visitasProgramadas.filter(v => v.estado === 'no_llego').map(visita => {
+                    const proveedor = getProveedorById(visita.proveedorId);
+                    return (
+                      <div key={visita.id} className="flex items-center justify-between p-3 bg-red-50 rounded border border-red-200">
+                        <div className="flex-1">
+                          <p className="font-medium">{proveedor?.nombre}</p>
+                          <p className="text-sm text-gray-600">Era para: {formatDate(visita.fecha)}</p>
+                          <p className="text-sm text-gray-600">Monto: {formatCurrency(visita.montoAPagar)}</p>
+                        </div>
+                        <div className="flex space-x-2">
+                          <button
+                            onClick={() => openModal('reprogramar', visita)}
+                            className="bg-blue-600 text-white px-2 py-1 rounded text-xs hover:bg-blue-700"
+                          >
+                            Reprogramar
+                          </button>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {activeTab === 'estados' && (
+          <div className="space-y-6">
+            <h2 className="text-2xl font-bold">Estados de Cuenta por Proveedor</h2>
+            
+            <div className="space-y-4">
+              {proveedores.map(proveedor => {
+                const transaccionesProveedor = transacciones.filter(t => t.proveedorId === proveedor.id);
+                const deudaTotal = transaccionesProveedor.reduce((sum, t) => sum + (t.importeTotal - t.montoPagado), 0);
+                
+                if (transaccionesProveedor.length === 0) return null;
+                
+                return (
+                  <div key={proveedor.id} className="bg-white rounded-lg border overflow-hidden">
+                    <div className="px-6 py-4 bg-gray-50 border-b">
+                      <div className="flex justify-between items-center">
+                        <h3 className="text-lg font-semibold">{proveedor.nombre}</h3>
+                        <span className={`text-lg font-bold ${deudaTotal > 0 ? 'text-red-600' : 'text-green-600'}`}>
+                          Saldo: {formatCurrency(deudaTotal)}
+                        </span>
+                      </div>
+                    </div>
+                    <div className="overflow-x-auto">
+                      <table className="min-w-full divide-y divide-gray-200">
+                        <thead className="bg-gray-50">
+                          <tr>
+                            <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Fecha</th>
+                            <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Factura</th>
+                            <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Importe</th>
+                            <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Pagado</th>
+                            <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Saldo</th>
+                            <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Estado</th>
+                          </tr>
+                        </thead>
+                        <tbody className="divide-y divide-gray-200">
+                          {transaccionesProveedor.map(transaccion => {
+                            const saldo = transaccion.importeTotal - transaccion.montoPagado;
+                            return (
+                              <tr key={transaccion.id}>
+                                <td className="px-6 py-4 whitespace-nowrap text-sm">{formatDate(transaccion.fecha)}</td>
+                                <td className="px-6 py-4 whitespace-nowrap text-sm">{transaccion.numeroFactura}</td>
+                                <td className="px-6 py-4 whitespace-nowrap text-sm">{formatCurrency(transaccion.importeTotal)}</td>
+                                <td className="px-6 py-4 whitespace-nowrap text-sm">{formatCurrency(transaccion.montoPagado)}</td>
+                                <td className="px-6 py-4 whitespace-nowrap text-sm font-medium text-red-600">
+                                  {formatCurrency(saldo)}
+                                </td>
+                                <td className="px-6 py-4 whitespace-nowrap">
+                                  <span className={`px-2 inline-flex text-xs leading-5 font-semibold rounded-full ${
+                                    transaccion.estadoPago === 'Pagado total' 
+                                      ? 'bg-green-100 text-green-800'
+                                      : transaccion.estadoPago === 'Entrega parcial'
+                                      ? 'bg-yellow-100 text-yellow-800'
+                                      : 'bg-red-100 text-red-800'
+                                  }`}>
+                                    {transaccion.estadoPago}
+                                  </span>
+                                </td>
+                              </tr>
+                            );
+                          })}
+                        </tbody>
+                      </table>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        )}
+      </main>
+
+      {showModal && (
+        <Modal>
+          <div className="p-6">
+            <div className="flex justify-between items-center mb-4">
+              <h3 className="text-lg font-semibold">
+                {modalType === 'proveedor' && (editItem ? 'Editar Proveedor' : 'Nuevo Proveedor')}
+                {modalType === 'transaccion' && (editItem ? 'Editar Compra' : 'Nueva Compra')}
+                {modalType === 'visita' && (editItem ? 'Editar Visita' : 'Programar Visita')}
+                {modalType === 'reprogramar' && 'Reprogramar Visita'}
+              </h3>
+              <button
+                onClick={closeModal}
+                className="text-gray-400 hover:text-gray-600"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+            
+            {modalType === 'proveedor' && (
+              <div className="space-y-4">
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-1">Nombre del Proveedor</label>
+                  <input
+                    type="text"
+                    id="proveedor-nombre"
+                    defaultValue={editItem?.nombre || ''}
+                    placeholder="Ej: Distribuidora Central"
+                    className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
+                  />
+                </div>
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-1">CUIT/DNI</label>
+                  <input
+                    type="text"
+                    id="proveedor-cuit"
+                    defaultValue={editItem?.cuit || ''}
+                    placeholder="Ej: 20-12345678-9"
+                    className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
+                  />
+                </div>
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-1">Método de Pago</label>
+                  <select
+                    id="proveedor-metodoPago"
+                    defaultValue={editItem?.metodoPago || 'Efectivo'}
+                    className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
+                  >
+                    <option value="Efectivo">Efectivo</option>
+                    <option value="Transferencia">Transferencia</option>
+                  </select>
+                </div>
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-1">Tipo de Comprobante</label>
+                  <select
+                    id="proveedor-tipoComprobante"
+                    defaultValue={editItem?.tipoComprobante || 'Factura'}
+                    className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
+                  >
+                    <option value="Factura">Factura</option>
+                    <option value="Remito">Remito</option>
+                  </select>
+                </div>
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-1">Contacto</label>
+                  <input
+                    type="text"
+                    id="proveedor-contacto"
+                    defaultValue={editItem?.contacto || ''}
+                    placeholder="Ej: 341-1234567"
+                    className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
+                  />
+                </div>
+                <div className="flex justify-end space-x-3 pt-4">
+                  <button
+                    type="button"
+                    onClick={closeModal}
+                    className="px-4 py-2 text-gray-700 bg-gray-200 rounded-md hover:bg-gray-300"
+                  >
+                    Cancelar
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const nombre = document.getElementById('proveedor-nombre').value.trim();
+                      const cuit = document.getElementById('proveedor-cuit').value.trim();
+                      const metodoPago = document.getElementById('proveedor-metodoPago').value;
+                      const tipoComprobante = document.getElementById('proveedor-tipoComprobante').value;
+                      const contacto = document.getElementById('proveedor-contacto').value.trim();
+                      
+                      const nuevoProveedor = {
+                        id: editItem ? editItem.id : Date.now(),
+                        nombre: nombre || 'Proveedor sin nombre',
+                        cuit: cuit || '',
+                        metodoPago,
+                        tipoComprobante,
+                        contacto
+                      };
+                      
+                      if (editItem) {
+                        setProveedores(prev => prev.map(p => p.id === editItem.id ? nuevoProveedor : p));
+                      } else {
+                        setProveedores(prev => [...prev, nuevoProveedor]);
+                      }
+                      closeModal();
+                    }}
+                    className="px-4 py-2 bg-blue-600 text-white rounded-md hover:bg-blue-700"
+                  >
+                    {editItem ? 'Guardar' : 'Crear'}
+                  </button>
+                </div>
+              </div>
+            )}
+
+            {modalType === 'transaccion' && (
+              <div className="space-y-4">
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-1">Proveedor</label>
+                  <select
+                    id="transaccion-proveedorId"
+                    defaultValue={editItem?.proveedorId || ''}
+                    className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
+                  >
+                    <option value="">Seleccionar proveedor</option>
+                    {proveedores.map(proveedor => (
+                      <option key={proveedor.id} value={proveedor.id}>
+                        {proveedor.nombre}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-1">Fecha de Compra</label>
+                  <input
+                    type="date"
+                    id="transaccion-fecha"
+                    defaultValue={editItem?.fecha || getTodayString()}
+                    className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
+                  />
+                </div>
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-1">Número de Factura/Remito</label>
+                  <input
+                    type="text"
+                    id="transaccion-numeroFactura"
+                    defaultValue={editItem?.numeroFactura || ''}
+                    placeholder="Ej: A-001-00012345"
+                    className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
+                  />
+                </div>
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-1">Importe Total</label>
+                  <input
+                    type="number"
+                    id="transaccion-importeTotal"
+                    step="0.01"
+                    min="0"
+                    defaultValue={editItem?.importeTotal || ''}
+                    placeholder="0.00"
+                    className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
+                  />
+                </div>
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-1">Monto Pagado</label>
+                  <input
+                    type="number"
+                    id="transaccion-montoPagado"
+                    step="0.01"
+                    min="0"
+                    defaultValue={editItem?.montoPagado || '0'}
+                    placeholder="0.00"
+                    className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
+                  />
+                  <p className="text-xs text-gray-500 mt-1">Dejar en 0 si no se pagó nada</p>
+                </div>
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-1">Método de Pago</label>
+                  <select
+                    id="transaccion-metodoPago"
+                    defaultValue={editItem?.metodoPago || 'Efectivo'}
+                    className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
+                  >
+                    <option value="Efectivo">Efectivo</option>
+                    <option value="Transferencia">Transferencia</option>
+                  </select>
+                </div>
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-1">Tipo de Comprobante</label>
+                  <select
+                    id="transaccion-tipoComprobante"
+                    defaultValue={editItem?.tipoComprobante || 'Factura'}
+                    className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
+                  >
+                    <option value="Factura">Factura</option>
+                    <option value="Remito">Remito</option>
+                  </select>
+                </div>
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-1">Observaciones</label>
+                  <textarea
+                    id="transaccion-observaciones"
+                    defaultValue={editItem?.observaciones || ''}
+                    rows={3}
+                    className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
+                  />
+                </div>
+                <div className="flex justify-end space-x-3 pt-4">
+                  <button
+                    type="button"
+                    onClick={closeModal}
+                    className="px-4 py-2 text-gray-700 bg-gray-200 rounded-md hover:bg-gray-300"
+                  >
+                    Cancelar
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const proveedorId = document.getElementById('transaccion-proveedorId').value;
+                      const fecha = document.getElementById('transaccion-fecha').value;
+                      const numeroFactura = document.getElementById('transaccion-numeroFactura').value.trim();
+                      const importeTotal = document.getElementById('transaccion-importeTotal').value;
+                      const montoPagado = document.getElementById('transaccion-montoPagado').value;
+                      const metodoPago = document.getElementById('transaccion-metodoPago').value;
+                      const tipoComprobante = document.getElementById('transaccion-tipoComprobante').value;
+                      const observaciones = document.getElementById('transaccion-observaciones').value.trim();
+                      
+                      const importeTotalNum = parseFloat(importeTotal) || 0;
+                      const montoPagadoNum = parseFloat(montoPagado) || 0;
+                      
+                      let estadoPago = 'No pagado';
+                      if (importeTotalNum > 0) {
+                        if (montoPagadoNum >= importeTotalNum) {
+                          estadoPago = 'Pagado total';
+                        } else if (montoPagadoNum > 0) {
+                          estadoPago = 'Entrega parcial';
+                        }
+                      }
+                      
+                      const nuevaTransaccion = {
+                        id: editItem ? editItem.id : Date.now(),
+                        proveedorId: proveedorId ? parseInt(proveedorId) : 0,
+                        fecha: fecha || getTodayString(),
+                        numeroFactura: numeroFactura || 'Sin número',
+                        importeTotal: importeTotalNum,
+                        montoPagado: montoPagadoNum,
+                        estadoPago,
+                        metodoPago,
+                        tipoComprobante,
+                        observaciones
+                      };
+                      
+                      if (editItem) {
+                        setTransacciones(prev => prev.map(t => t.id === editItem.id ? nuevaTransaccion : t));
+                      } else {
+                        setTransacciones(prev => [...prev, nuevaTransaccion]);
+                      }
+                      closeModal();
+                    }}
+                    className="px-4 py-2 bg-blue-600 text-white rounded-md hover:bg-blue-700"
+                  >
+                    {editItem ? 'Guardar' : 'Crear'}
+                  </button>
+                </div>
+              </div>
+            )}
+
+            {modalType === 'visita' && (
+              <div className="space-y-4">
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-1">Proveedor</label>
+                  <select
+                    id="visita-proveedorId"
+                    defaultValue={editItem?.proveedorId || ''}
+                    className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
+                  >
+                    <option value="">Seleccionar proveedor</option>
+                    {proveedores.map(proveedor => (
+                      <option key={proveedor.id} value={proveedor.id}>
+                        {proveedor.nombre}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-1">Fecha de la Visita</label>
+                  <input
+                    type="date"
+                    id="visita-fecha"
+                    defaultValue={editItem?.fecha || getTodayString()}
+                    className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
+                  />
+                </div>
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-1">Monto a Pagar</label>
+                  <input
+                    type="number"
+                    id="visita-montoAPagar"
+                    step="0.01"
+                    min="0"
+                    defaultValue={editItem?.montoAPagar || ''}
+                    placeholder="Dejar vacío si no sabés el monto"
+                    className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
+                  />
+                </div>
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-1">Método de Pago</label>
+                  <select
+                    id="visita-metodoPago"
+                    defaultValue={editItem?.metodoPago || 'Efectivo'}
+                    className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
+                  >
+                    <option value="Efectivo">Efectivo</option>
+                    <option value="Transferencia">Transferencia</option>
+                  </select>
+                </div>
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-1">Observaciones</label>
+                  <textarea
+                    id="visita-observaciones"
+                    defaultValue={editItem?.observaciones || ''}
+                    rows={3}
+                    placeholder="Ej: Traer factura pendiente, pago completo, etc."
+                    className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
+                  />
+                </div>
+                <div className="flex justify-end space-x-3 pt-4">
+                  <button
+                    type="button"
+                    onClick={closeModal}
+                    className="px-4 py-2 text-gray-700 bg-gray-200 rounded-md hover:bg-gray-300"
+                  >
+                    Cancelar
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const proveedorId = document.getElementById('visita-proveedorId').value;
+                      const fecha = document.getElementById('visita-fecha').value;
+                      const montoAPagar = document.getElementById('visita-montoAPagar').value;
+                      const metodoPago = document.getElementById('visita-metodoPago').value;
+                      const observaciones = document.getElementById('visita-observaciones').value.trim();
+                      
+                      const nuevaVisita = {
+                        id: editItem ? editItem.id : Date.now(),
+                        proveedorId: proveedorId ? parseInt(proveedorId) : 0,
+                        fecha: fecha || getTodayString(),
+                        montoAPagar: montoAPagar ? parseFloat(montoAPagar) : 0,
+                        metodoPago,
+                        observaciones,
+                        estado: 'programada'
+                      };
+                      
+                      if (editItem) {
+                        setVisitasProgramadas(prev => prev.map(v => v.id === editItem.id ? nuevaVisita : v));
+                      } else {
+                        setVisitasProgramadas(prev => [...prev, nuevaVisita]);
+                      }
+                      closeModal();
+                    }}
+                    className="px-4 py-2 bg-blue-600 text-white rounded-md hover:bg-blue-700"
+                  >
+                    {editItem ? 'Guardar' : 'Programar'}
+                  </button>
+                </div>
+              </div>
+            )}
+
+            {modalType === 'reprogramar' && (
+              <div className="space-y-4">
+                <div className="text-center mb-4">
+                  <h4 className="font-medium text-gray-900">Reprogramar visita de:</h4>
+                  <p className="text-lg font-semibold text-blue-600">
+                    {editItem && getProveedorById(editItem.proveedorId)?.nombre}
+                  </p>
+                  <p className="text-sm text-gray-600">
+                    Era para: {editItem && formatDate(editItem.fecha)}
+                  </p>
+                  <p className="text-sm text-gray-600">
+                    Monto: {editItem && formatCurrency(editItem.montoAPagar)}
+                  </p>
+                </div>
+                
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-1">Nueva Fecha</label>
+                  <input
+                    type="date"
+                    id="reprogramar-fecha"
+                    min={getTodayString()}
+                    className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
+                  />
+                </div>
+                
+                <div className="flex justify-end space-x-3 pt-4">
+                  <button
+                    type="button"
+                    onClick={closeModal}
+                    className="px-4 py-2 text-gray-700 bg-gray-200 rounded-md hover:bg-gray-300"
+                  >
+                    Cancelar
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const nuevaFecha = document.getElementById('reprogramar-fecha').value;
+                      
+                      if (!nuevaFecha) {
+                        alert('Por favor seleccione una fecha');
+                        return;
+                      }
+                      
+                      setVisitasProgramadas(prev => 
+                        prev.map(v => v.id === editItem.id ? { 
+                          ...v, 
+                          estado: 'programada',
+                          fecha: nuevaFecha
+                        } : v)
+                      );
+                      closeModal();
+                    }}
+                    className="px-4 py-2 bg-blue-600 text-white rounded-md hover:bg-blue-700"
+                  >
+                    Reprogramar
+                  </button>
+                </div>
+              </div>
+            )}
+          </div>
+        </Modal>
+      )}
+    </div>
+  );
+};
+
+export default ProveedorManager;
